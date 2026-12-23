@@ -66,17 +66,20 @@ export const DEFAULT_DEMO_CAMERAS = [
 ];
 
 export const DEFAULT_CONFIG = {
-  mode: 'demo', // 'demo' | 'mediamtx'
+  mode: process.env.REPLAY_DEFAULT_MODE === 'mediamtx' ? 'mediamtx' : 'demo', // 'demo' | 'mediamtx'
   mediamtx: {
-    controlApiUrl: 'http://127.0.0.1:9997',
-    playbackUrl: 'http://127.0.0.1:9996',
-    webrtcUrl: 'http://127.0.0.1:8889',
-    hlsUrl: 'http://127.0.0.1:8888',
-    srtHost: '127.0.0.1',
-    srtPort: 8890,
-    username: '',
-    password: '',
-    replayPublishPath: 'replay_pgm',
+    controlApiUrl: process.env.MEDIAMTX_CONTROL_URL || 'http://127.0.0.1:9997',
+    playbackUrl: process.env.MEDIAMTX_PLAYBACK_URL || 'http://127.0.0.1:9996',
+    webrtcUrl: process.env.MEDIAMTX_WEBRTC_URL || 'http://127.0.0.1:8889',
+    hlsUrl: process.env.MEDIAMTX_HLS_URL || 'http://127.0.0.1:8888',
+    srtHost: process.env.MEDIAMTX_SRT_HOST || '127.0.0.1',
+    srtPort: Number(process.env.MEDIAMTX_SRT_PORT || 8890),
+    username: process.env.MEDIAMTX_USERNAME || '',
+    password: process.env.MEDIAMTX_PASSWORD || '',
+    replayPublishPath: process.env.MEDIAMTX_REPLAY_PATH || 'replay_pgm',
+  },
+  storage: {
+    s3Url: process.env.REPLAY_S3_URL || '',
   },
   srtOutput: {
     mode: 'listener', // 'listener' | 'caller' | 'mediamtx'

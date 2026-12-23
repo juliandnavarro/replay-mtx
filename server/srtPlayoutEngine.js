@@ -30,13 +30,16 @@ export function buildSrtUrls(srtCfg, mtxCfg) {
     extraParams.push(`passphrase=${encodeURIComponent(passphrase)}`, 'pbkeylen=16');
   }
 
+  const publicHost = (process.env.REPLAY_PUBLIC_HOST || '').trim();
+
   if (srtCfg.mode === 'mediamtx') {
     const host = mtxCfg.srtHost || '127.0.0.1';
     const port = Number(mtxCfg.srtPort || 8890);
     const pubPath = (mtxCfg.replayPublishPath || 'replay_pgm').replace(/^\/+/, '');
     const streamId = `publish:${pubPath}`;
     const ffmpegUrl = `srt://${host}:${port}?mode=caller&connect_timeout=5000&streamid=${encodeURIComponent(streamId)}&${extraParams.join('&')}`;
-    const switcherUrl = `srt://${host}:${port}?mode=caller&streamid=read:${pubPath}&latency=${latencyUs}`;
+    const externalHost = publicHost || host;
+    const switcherUrl = `srt://${externalHost}:${port}?mode=caller&streamid=read:${pubPath}&latency=${latencyUs}`;
     return { ffmpegUrl, switcherUrl, displayTarget: `MediaMTX SRT -> ${pubPath}` };
   }
 
@@ -55,7 +58,7 @@ export function buildSrtUrls(srtCfg, mtxCfg) {
   const sid = (srtCfg.streamId || '').trim();
   const sidParam = sid ? `&streamid=${encodeURIComponent(sid)}` : '';
   const ffmpegUrl = `srt://0.0.0.0:${port}?mode=listener${sidParam}&${extraParams.join('&')}`;
-  const switcherUrl = `srt://<IP-SERVIDOR>:${port}?mode=caller&latency=${latencyUs}${sidParam}`;
+  const switcherUrl = `srt://${publicHost || '<IP-SERVIDOR>'}:${port}?mode=caller&latency=${latencyUs}${sidParam}`;
   return { ffmpegUrl, switcherUrl, displayTarget: `Listener :${port}` };
 }
 

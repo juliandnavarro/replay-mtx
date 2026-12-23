@@ -197,9 +197,15 @@ const ReplayConsole: React.FC = () => {
     };
   }, [fetchCameras]);
 
-  // Refetch cameras when mode changes
+  // Refetch cameras when mode changes + live auto-scan every 6s in MediaMTX mode
   useEffect(() => {
-    if (config?.mode) fetchCameras();
+    if (!config?.mode) return;
+    fetchCameras();
+    if (config.mode !== 'mediamtx') return;
+    const poll = window.setInterval(() => {
+      fetchCameras();
+    }, 6000);
+    return () => window.clearInterval(poll);
   }, [config?.mode, fetchCameras]);
 
   // Master broadcast house clock & synchronized Demo DVR clock

@@ -38,6 +38,9 @@ export interface AppConfig {
   mode: AppMode;
   mediamtx: MediaMtxConfig;
   srtOutput: SrtOutputConfig;
+  storage?: {
+    s3Url: string;
+  };
 }
 
 export interface CameraFeed {

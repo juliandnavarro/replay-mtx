@@ -409,6 +409,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </label>
               </div>
 
+              <label className="field">
+                <span>Storage S3 URL (opcional · preparado para archivo de grabaciones)</span>
+                <input
+                  type="text"
+                  value={draft.storage?.s3Url || ''}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      storage: { ...(prev.storage || { s3Url: '' }), s3Url: e.target.value },
+                    }))
+                  }
+                  placeholder="s3://tu-bucket-replay/eventos (vacío = grabación en disco local)"
+                />
+              </label>
+
               <div className="test-row">
                 <button
                   type="button"
