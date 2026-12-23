@@ -8,6 +8,26 @@ logDestinations: [stdout]
 api: yes
 apiAddress: :9997
 
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1', '172.16.0.0/12', '10.0.0.0/8', '192.168.0.0/16']
+    permissions:
+      - action: api
+      - action: metrics
+      - action: pprof
+      - action: publish
+      - action: read
+      - action: playback
+
 # Playback Server (usado por REPLAY·MTX para extraer fragmentos fMP4/MP4 en caliente)
 playback: yes
 playbackAddress: :9996
