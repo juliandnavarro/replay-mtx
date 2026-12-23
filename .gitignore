@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build output
+client/dist/
+
+# Runtime generated media, exports & local state
+data/
+recordings/
+
+# Logs & OS files
+*.log
+.DS_Store
+.env
+.env.local

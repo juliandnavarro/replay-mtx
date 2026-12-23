@@ -1,0 +1,57 @@
+# MediaMTX — Configuración afinada para Replay Deportivo Instantáneo (REPLAY·MTX)
+# Compatible con MediaMTX v1.x
+
+logLevel: info
+logDestinations: [stdout]
+
+# Control API (usada por REPLAY·MTX para listar cámaras activas y controlar grabación)
+api: yes
+apiAddress: :9997
+
+# Playback Server (usado por REPLAY·MTX para extraer fragmentos fMP4/MP4 en caliente)
+playback: yes
+playbackAddress: :9996
+playbackAllowOrigin: '*'
+
+# WebRTC / WHEP (multiview de ultra baja latencia en navegador)
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: '*'
+
+# Low-Latency HLS (fallback automático en navegador)
+hls: yes
+hlsAddress: :8888
+hlsAllowOrigin: '*'
+hlsVariant: lowLatency
+hlsPartDuration: 200ms
+
+# SRT Ingest & Egress (cámaras SRT y salida opcional replay_pgm)
+srt: yes
+srtAddress: :8890
+
+# RTSP / RTMP ingest estándar
+rtsp: yes
+rtspAddress: :8554
+rtmp: yes
+rtmpAddress: :1935
+
+# Parámetros globales por defecto para todos los feeds de cámara
+pathDefaults:
+  record: yes
+  recordPath: ./recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  # fmp4 es obligatorio para el Playback Server (/list y /get)
+  recordFormat: fmp4
+  # Partes de 250ms permiten hacer replay casi instantáneo (-5s detrás del vivo)
+  recordPartDuration: 250ms
+  recordSegmentDuration: 30s
+  # Retención circular de 4 horas para no llenar el disco en un partido
+  recordDeleteAfter: 4h
+
+paths:
+  # Path reservado si eliges "Publicar SRT en MediaMTX" como modo de salida PGM
+  replay_pgm:
+    record: no
+
+  # Cualquier cámara publicada (cam1, cam2, cam3, cam4, etc.) se graba automáticamente
+  all_others:
+    record: yes

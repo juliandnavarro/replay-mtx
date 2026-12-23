@@ -1,0 +1,31 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx-replay
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - ./recordings:/recordings
+    ports:
+      - "8554:8554"         # RTSP
+      - "1935:1935"         # RTMP
+      - "8888:8888"         # LL-HLS
+      - "8889:8889"         # WebRTC WHEP
+      - "8189:8189/udp"     # WebRTC ICE UDP
+      - "8890:8890/udp"     # SRT Ingest/Read
+      - "9996:9996"         # Playback Server
+      - "9997:9997"         # Control API
+
+  replay-mtx:
+    build: .
+    container_name: replay-mtx-console
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "4000:4000"         # Consola Web UI + REST/WebSocket API
+      - "9000:9000/udp"     # Salida SRT Listener directa al Switcher
+    environment:
+      - PORT=4000
