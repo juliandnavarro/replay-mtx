@@ -61,18 +61,60 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
     };
   }, [mode, camera.demoVideoUrl, demoClockRef, muted]);
 
-  // MediaMTX live mode: WebRTC WHEP with automatic HLS.js fallback
+  // MediaMTX live mode: WebRTC WHEP with automatic LL-HLS fallback & live reconnect on camera.ready
   useEffect(() => {
     if (mode !== 'mediamtx') return;
     const video = videoRef.current;
     if (!video) return;
 
+    // Explicitly enforce DOM properties (React muted prop bug can block autoplay on audio tracks)
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = muted;
+
+    if (!camera.ready) {
+      video.pause();
+      video.srcObject = null;
+      video.removeAttribute('src');
+      setConnState('offline');
+      return;
+    }
+
     let cancelled = false;
     let pc: RTCPeerConnection | null = null;
     let hls: Hls | null = null;
+    let videoCheckTimer: number | null = null;
+    let fellBackToHls = false;
+
+    const tryPlay = () => {
+      if (cancelled) return;
+      video.muted = muted;
+      video.play().catch(() => {});
+    };
+
+    const onLoadedMeta = () => tryPlay();
+    const onCanPlay = () => tryPlay();
+    video.addEventListener('loadedmetadata', onLoadedMeta);
+    video.addEventListener('canplay', onCanPlay);
 
     const startHlsFallback = () => {
-      if (cancelled || !camera.hlsUrl) {
+      if (cancelled || fellBackToHls) return;
+      fellBackToHls = true;
+      if (videoCheckTimer) {
+        window.clearTimeout(videoCheckTimer);
+        videoCheckTimer = null;
+      }
+      if (pc) {
+        try {
+          pc.ontrack = null;
+          pc.onconnectionstatechange = null;
+          pc.close();
+        } catch {}
+        pc = null;
+      }
+      video.srcObject = null;
+
+      if (!camera.hlsUrl) {
         setConnState('offline');
         return;
       }
@@ -82,13 +124,16 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
           liveSyncDurationCount: 1,
           liveMaxLatencyDurationCount: 3,
           backBufferLength: 10,
+          xhrSetup: (xhr) => {
+            xhr.withCredentials = true;
+          },
         });
         hls.loadSource(camera.hlsUrl);
         hls.attachMedia(video);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (!cancelled) {
             setConnState('hls');
-            video.play().catch(() => {});
+            tryPlay();
           }
         });
         hls.on(Hls.Events.ERROR, (_evt, data) => {
@@ -96,7 +141,7 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
         });
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = camera.hlsUrl;
-        video.play().catch(() => {});
+        tryPlay();
         setConnState('hls');
       } else {
         setConnState('offline');
@@ -111,12 +156,32 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
         });
         pc.addTransceiver('video', { direction: 'recvonly' });
         pc.addTransceiver('audio', { direction: 'recvonly' });
+
+        // Always collect all incoming tracks (video + audio) into a single MediaStream
+        // so separate/empty evt.streams[] in MediaMTX WHEP never drop or overwrite video.
+        const remoteStream = new MediaStream();
+
         pc.ontrack = (evt) => {
           if (cancelled) return;
-          if (evt.streams[0]) {
-            video.srcObject = evt.streams[0];
-            video.play().catch(() => {});
+          if (!remoteStream.getTracks().some((t) => t.id === evt.track.id)) {
+            remoteStream.addTrack(evt.track);
+          }
+          if (video.srcObject !== remoteStream) {
+            video.srcObject = remoteStream;
+          }
+          tryPlay();
+          if (evt.track.kind === 'video') {
             setConnState('live');
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (cancelled || !pc) return;
+          if (pc.connectionState === 'connected') {
+            setConnState('live');
+            tryPlay();
+          } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+            startHlsFallback();
           }
         };
 
@@ -134,6 +199,8 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
           };
         });
 
+        if (cancelled || !pc) return;
+
         const res = await fetch(`/api/mediamtx/whep/${encodeURIComponent(camera.name)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/sdp' },
@@ -141,11 +208,18 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
         });
         if (!res.ok) throw new Error(`WHEP HTTP ${res.status}`);
         const answerSdp = await res.text();
-        if (cancelled) return;
+        if (cancelled || !pc) return;
         await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+        tryPlay();
+
+        // Watchdog: if no video frames decode within 6.5s (e.g. unsupported codec in browser WebRTC),
+        // fall back cleanly to LL-HLS.
+        videoCheckTimer = window.setTimeout(() => {
+          if (!cancelled && video.videoWidth === 0) {
+            startHlsFallback();
+          }
+        }, 6500);
       } catch {
-        pc?.close();
-        pc = null;
         if (!cancelled) startHlsFallback();
       }
     };
@@ -154,11 +228,22 @@ export const LiveFeedPlayer: React.FC<LiveFeedPlayerProps> = ({
 
     return () => {
       cancelled = true;
-      pc?.close();
+      if (videoCheckTimer) window.clearTimeout(videoCheckTimer);
+      video.removeEventListener('loadedmetadata', onLoadedMeta);
+      video.removeEventListener('canplay', onCanPlay);
+      if (pc) {
+        try {
+          pc.ontrack = null;
+          pc.onconnectionstatechange = null;
+          pc.close();
+        } catch {}
+        pc = null;
+      }
       hls?.destroy();
+      video.pause();
       video.srcObject = null;
     };
-  }, [mode, camera.name, camera.hlsUrl]);
+  }, [mode, camera.name, camera.hlsUrl, camera.ready, muted]);
 
   return (
     <div className={`live-video-wrap ${className}`}>
